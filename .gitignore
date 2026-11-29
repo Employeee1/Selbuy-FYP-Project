@@ -1,0 +1,28 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies / builds
+node_modules/
+dist/
+dist-ssr/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Large ML files
+*.pt
+*.joblib
+*.ckpt
+
+# Logs / editor / OS
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*
