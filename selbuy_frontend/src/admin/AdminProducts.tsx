@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { displayCondition } from "../lib/condition";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { Check, ExternalLink, Package, Pencil, Power, Search, Trash2, X } from "lucide-react";
 import { connectRealtime } from "../lib/realtime";
@@ -250,7 +251,7 @@ export default function AdminProducts() {
                             <p className="max-w-[260px] truncate font-semibold text-gray-900 dark:text-white">{p.title}</p>
                             <p className="text-xs text-gray-400">
                               {p.category || "Uncategorised"}
-                              {p.condition ? ` · ${p.condition}` : ""}
+                              {p.condition ? ` · ${displayCondition(p.condition)}` : ""}
                               {p.is_auction ? " · Auction" : ""}
                             </p>
                           </div>

@@ -1,4 +1,5 @@
 import { BIDDING_ENABLED } from "../lib/features";
+import { displayCondition } from "../lib/condition";
 import type { ReactElement } from "react";
 import { CATEGORY_NAMES } from "../lib/categories";
 import { useEffect, useState, useCallback } from "react";
@@ -922,7 +923,7 @@ function CompareDialog({
             {[
               ["Price", (item: any) => formatPrice(item.price)],
               ["Category", (item: any) => item.category || "—"],
-              ["Condition", (item: any) => item.condition || "—"],
+              ["Condition", (item: any) => displayCondition(item.condition) || "—"],
               ["Seller type", (item: any) => item.seller?.seller_type || "—"],
               ["Location", (item: any) => item.location || "—"],
               ["Selling method", (item: any) => item.is_auction ? "Live auction" : "Fixed price"],
@@ -1107,7 +1108,6 @@ function FilterPanel({
               <option value="">Any condition</option>
               <option value="New">New</option>
               <option value="Used">Used</option>
-              <option value="Pre-owned">Pre-owned</option>
               <option value="Refurbished">Refurbished</option>
             </select>
           </div>

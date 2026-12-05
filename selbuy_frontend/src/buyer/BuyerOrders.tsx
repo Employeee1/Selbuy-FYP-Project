@@ -298,15 +298,6 @@ export default function BuyerOrders() {
               Track your orders and review their latest fulfillment status
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/10 px-4 py-2.5 shadow-sm backdrop-blur-xl">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              </span>
-              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Live Sync</span>
-            </div>
-          </div>
         </div>
 
         {/* Toolbar */}

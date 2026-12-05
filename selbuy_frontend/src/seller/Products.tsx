@@ -1,4 +1,5 @@
 import { BIDDING_ENABLED } from "../lib/features";
+import { displayCondition } from "../lib/condition";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { CATEGORY_NAMES } from "../lib/categories";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -168,7 +169,7 @@ function ProductModal({
     old_price: product?.old_price?.toString() || "",
     // old listings may still carry a retired category name: make the seller choose a current one
     category: product?.category && CATEGORY_NAMES.includes(product.category) ? product.category : "",
-    condition: product?.condition || (sellerType === "business" ? "New" : "Used"),
+    condition: displayCondition(product?.condition) || (sellerType === "business" ? "New" : "Used"),
     location: product?.location || "",
     images: (product?.images || []) as string[],
     is_auction: product?.is_auction || false,
@@ -395,7 +396,6 @@ function ProductModal({
                   className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 >
                   <option value="Used">Used</option>
-                  <option value="Pre-owned">Pre-owned</option>
                 </select>
               )}
             </div>
@@ -971,7 +971,7 @@ export default function Products() {
                             {product.title}
                           </p>
                           <p className="text-xs text-gray-400 dark:text-gray-500">
-                            {product.condition}
+                            {displayCondition(product.condition)}
                             {product.is_auction ? " · Auction" : ""}
                           </p>
                         </div>

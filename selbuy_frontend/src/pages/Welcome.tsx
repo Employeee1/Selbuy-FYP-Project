@@ -1,4 +1,5 @@
 import { BIDDING_ENABLED } from "../lib/features";
+import { displayCondition } from "../lib/condition";
 import { appNavigate } from "../lib/navigation";
 import React, {
   useCallback,
@@ -766,7 +767,7 @@ function ProductDetailInner({
             }}
           >
             {product.category || "Product"}
-            {product.condition ? ` · ${product.condition}` : ""}
+            {product.condition ? ` · ${displayCondition(product.condition)}` : ""}
           </div>
           <h2
             style={{
@@ -1151,13 +1152,6 @@ function ProductCard({
   const img2 = product.images?.[1];
   const isAuction = !!product.is_auction;
   const price = isAuction ? product.current_bid || product.price : product.price;
-  const discount =
-    product.old_price && product.old_price > product.price
-      ? Math.round(
-          ((product.old_price - product.price) / product.old_price) * 100
-        )
-      : 0;
-
   const openFrom = (el: HTMLElement) => onOpen?.(flyRectFrom(el));
 
   return (
@@ -1198,21 +1192,13 @@ function ProductCard({
               <Sparkles size={11} /> {recommendationReason}
             </span>
           )}
-          {product.views != null && product.views > 0 && (
-            <span className="market-activity" title="Recent marketplace activity">
-              <span className="market-activity-dot" />
-              {product.views >= 1000
-                ? `${(product.views / 1000).toFixed(1)}k views`
-                : `${product.views} views`}
-            </span>
-          )}
 
           {product.condition && (
             <span
               className="badge badge-dark"
               style={{ position: "absolute", top: 10, left: 10 }}
             >
-              {product.condition}
+              {displayCondition(product.condition)}
             </span>
           )}
           {isAuction && (
@@ -1227,9 +1213,6 @@ function ProductCard({
               <span className="live-dot" />
               LIVE
             </span>
-          )}
-          {discount > 0 && !isAuction && (
-            <span className="deal-ribbon">-{discount}% OFF</span>
           )}
 
         </div>
@@ -1802,8 +1785,6 @@ const GLOBAL_CSS = `
 .selbuy-root[data-theme="light"] .loco-hero-kicker{color:#4F46E5}
 .selbuy-root[data-theme="light"] .loco-hero-title{color:#0F172A}
 .selbuy-root[data-theme="light"] .loco-hero-sub{color:#475569}
-.selbuy-root[data-theme="light"] .loco-hero-view-btn{color:#0F172A!important;border:1px solid rgba(15,23,42,.18)!important;background:#FFFFFF!important}
-.selbuy-root[data-theme="light"] .loco-hero-view-btn:hover{background:#F8FAFC!important;border-color:rgba(15,23,42,.3)!important}
 .selbuy-root[data-theme="light"] .loco-hero-loc{border-color:rgba(15,23,42,.12);background:#FFFFFF;color:#0F172A}
 .selbuy-root[data-theme="light"] .loco-hero-loc select{color:#0F172A}
 .selbuy-root[data-theme="light"] .loco-hero-meta{color:#64748B}
@@ -1817,8 +1798,6 @@ const GLOBAL_CSS = `
 .loco-hero-title{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1.08;letter-spacing:-0.035em;color:#fff;margin:0 0 16px}
 .loco-hero-sub{font-size:16px;line-height:1.65;color:rgba(255,255,255,.72);max-width:460px;margin:0 0 28px}
 .loco-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:22px}
-.loco-hero-view-btn{color:#fff!important;border:1px solid rgba(255,255,255,.35)!important;background:rgba(255,255,255,.08)!important}
-.loco-hero-view-btn:hover{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.5)!important}
 .loco-hero-loc{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font-size:13.5px;font-weight:600}
 .loco-hero-loc select{border:none;outline:none;background:transparent;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;max-width:130px}
 .loco-hero-loc select option{color:#0F172A;background:#fff}
@@ -3088,15 +3067,6 @@ export default function SelbuyMarketplace() {
               >
                 Shop Now
               </button>
-              <button
-                className="btn-ghost loco-hero-view-btn"
-                style={{ padding: "14px 22px", fontSize: 14, borderRadius: 999 }}
-                onClick={() =>
-                  document.getElementById("recommended")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })
-                }
-              >
-                View
-              </button>
               <div className="loco-hero-loc">
                 <MapPin size={14} />
                 <select
@@ -3528,7 +3498,7 @@ export default function SelbuyMarketplace() {
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: 15, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.title}</div>
                                 <div style={{ fontSize: 12.5, color: C.dim, marginTop: 4 }}>
-                                  {[p.category, p.condition, p.location, p.is_auction ? "Auction" : null].filter(Boolean).join(" · ")}
+                                  {[p.category, displayCondition(p.condition), p.location, p.is_auction ? "Auction" : null].filter(Boolean).join(" · ")}
                                 </div>
                                 <div style={{ marginTop: 8, display: "flex", alignItems: "baseline", gap: 8 }}>
                                   <span className="price" style={{ fontSize: 18, color: C.text }}>{formatPrice(price)}</span>

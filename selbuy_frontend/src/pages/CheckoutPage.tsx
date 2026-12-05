@@ -354,7 +354,6 @@ export default function CheckoutPage() {
             Secure checkout
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:flex"><ShieldCheck size={16} /> Protected order</span>
             <ThemeToggleButton className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white" />
           </div>
         </div>
@@ -413,7 +412,6 @@ export default function CheckoutPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[
                     { id: "cod" as const, title: "Cash on delivery", detail: "Pay when your order arrives", icon: Truck },
-                    { id: "bank_transfer" as const, title: "Bank transfer", detail: "Manual payment confirmation", icon: CreditCard },
                   ].map((method) => {
                     const Icon = method.icon;
                     const selected = paymentMethod === method.id;

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { displayCondition } from "../lib/condition";
 import { appNavigate } from "../lib/navigation";
 import { API_BASE } from "../lib/api";
 import {
@@ -336,7 +337,7 @@ function ProductDetail({
 
           <div style={{ fontSize: 12.5, color: C.dim, marginBottom: 8, letterSpacing: "0.01em" }}>
             {product.category || "Product"}
-            {product.condition ? ` · ${product.condition}` : ""}
+            {product.condition ? ` · ${displayCondition(product.condition)}` : ""}
           </div>
           <h2
             style={{
@@ -626,7 +627,7 @@ function ProductCard({
               backdropFilter: "blur(4px)",
             }}
           >
-            {product.condition}
+            {displayCondition(product.condition)}
           </span>
         )}
         {isAuction && (

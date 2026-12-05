@@ -59,8 +59,8 @@ function validateProductFields(body, { partial = false } = {}) {
   if (has("condition")) {
     const condition = String(body.condition || "").trim().toLowerCase();
     if (!["new", "used", "pre-owned", "preowned", "refurbished"].includes(condition))
-      return { error: "Condition must be New, Used, Pre-owned or Refurbished" };
-    data.condition = condition === "preowned" ? "pre-owned" : condition;
+      return { error: "Condition must be New, Used or Refurbished" };
+    data.condition = condition === "preowned" || condition === "pre-owned" ? "used" : condition;
   }
   if (has("location")) {
     if (typeof body.location !== "string" || body.location.trim().length > 120)

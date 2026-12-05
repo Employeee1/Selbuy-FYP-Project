@@ -111,7 +111,7 @@ const createProduct = async (req, res) => {
     if (sellerType === "individual" && !["used", "pre-owned", "preowned"].includes(normalizedCondition)) {
       return res.status(400).json({
         success: false,
-        message: "Individual sellers may list used or pre-owned products only",
+        message: "Individual sellers may list used products only",
       });
     }
     if (sellerType === "business" && normalizedCondition !== "new") {
@@ -502,7 +502,7 @@ const updateProduct = async (req, res) => {
         });
       }
       if (sellerType === "individual" && !["used", "pre-owned", "preowned"].includes(conditionValue)) {
-        return res.status(400).json({ success: false, message: "Individual sellers may list used or pre-owned products only" });
+        return res.status(400).json({ success: false, message: "Individual sellers may list used products only" });
       }
       if (sellerType === "business" && (conditionValue !== "new" || auctionEnabled)) {
         return res.status(400).json({ success: false, message: "Business sellers may list new products at fixed prices only" });

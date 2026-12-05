@@ -1,4 +1,5 @@
 import "../layout/storeSkin.css";
+import { displayCondition } from "../lib/condition";
 import { useEffect, useState, useMemo } from "react";
 import type { FormEvent } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -369,7 +370,7 @@ export default function ProductDetailPage() {
 
               {product.condition && (
                 <span className="absolute top-4 right-4 px-3 py-1 rounded-lg bg-black/60 text-white text-xs font-medium backdrop-blur-sm">
-                  {product.condition}
+                  {displayCondition(product.condition)}
                 </span>
               )}
             </div>
