@@ -1,5 +1,6 @@
 const { BIDDING_ENABLED } = require("../config/features");
 const supabase = require("../config/supabase");
+const { correctSearch } = require("../services/searchCorrection");
 
 /**
  * GET /api/products/suggest?q=iph
@@ -10,8 +11,11 @@ async function getSearchSuggestions(req, res) {
   try {
     const raw = String(req.query.q || "").trim().slice(0, 60);
     // characters that would break the PostgREST filter syntax or act as wildcards
-    const q = raw.replace(/[%_,()"'\\*]/g, " ").replace(/\s+/g, " ").trim();
-    if (!q) return res.json({ success: true, query: raw, products: [], categories: [] });
+    const typed = raw.replace(/[%_,()"'\\*]/g, " ").replace(/\s+/g, " ").trim();
+    if (!typed) return res.json({ success: true, query: raw, products: [], categories: [] });
+    // Misspelled words are corrected ("samsng" -> "samsung"); the box shows "Did you mean".
+    const correction = await correctSearch(typed);
+    const q = correction.changed ? correction.corrected : typed;
 
     let suggestQuery = supabase
       .from("products")
@@ -56,7 +60,13 @@ async function getSearchSuggestions(req, res) {
       .map(([name, count]) => ({ name, count }));
 
     res.set("Cache-Control", "public, max-age=30");
-    return res.json({ success: true, query: raw, products, categories });
+    return res.json({
+      success: true,
+      query: raw,
+      ...(correction.changed ? { corrected: q } : {}),
+      products,
+      categories,
+    });
   } catch (error) {
     console.error("Search suggestions failed:", error.message);
     return res.status(500).json({ success: false, message: "Suggestions are unavailable" });

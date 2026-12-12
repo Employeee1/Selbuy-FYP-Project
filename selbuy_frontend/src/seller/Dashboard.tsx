@@ -546,7 +546,7 @@ export default function SellerDashboard() {
     stats.lowStock.length > 0 && {
       key: "stock",
       text: `${stats.lowStock.length} active listing${stats.lowStock.length > 1 ? "s are" : " is"} on the last item in stock`,
-      to: "/seller/products",
+      to: "/seller/products?stock=low",
       cta: "Restock",
       tone: "rose",
     },

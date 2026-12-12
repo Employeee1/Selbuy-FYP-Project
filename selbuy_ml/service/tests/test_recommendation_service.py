@@ -174,7 +174,7 @@ def test_tc15_category_normalisation(raw, expected):
 
 def test_tc16_used_condition_detection():
     assert service.is_used("Used - like new")
-    assert service.is_used("Pre-owned")
+    assert service.is_used("Fair")
     assert not service.is_used("Brand New")
 
 

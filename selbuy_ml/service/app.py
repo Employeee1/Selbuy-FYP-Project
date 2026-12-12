@@ -152,7 +152,7 @@ def canonical_category(category: str, title: str = "") -> Optional[str]:
 
 
 def is_used(condition: Optional[str]) -> bool:
-    return bool(re.search(r"used|pre-?owned|second|refurb", condition or "", re.I))
+    return bool(re.search(r"used|second|refurb|like-?\s?new|fair", condition or "", re.I))
 
 
 def price_band(price: Optional[float]) -> Optional[int]:

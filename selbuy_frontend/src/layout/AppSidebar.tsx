@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useSidebar } from "../context/SidebarContext";
 import { useTheme } from "../context/ThemeContext";
 import { API_BASE } from "../lib/api";
+import { getSellerType, type SellerType } from "../lib/sellerType";
 
 /* -------------------- Icons (Professional Lucide-style) -------------------- */
 const IconDashboard = ({ className = "" }: { className?: string }) => (
@@ -32,6 +33,20 @@ const IconOrders = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
+
+const IconChat = ({ className = "" }: { className?: string }) => (
+  <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+  </svg>
+);
+
+const IconWallet = ({ className = "" }: { className?: string }) => (
+  <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 7H5a2 2 0 010-4h13v4" />
+    <path d="M3 5v14a2 2 0 002 2h15a1 1 0 001-1V8a1 1 0 00-1-1" />
+    <circle cx="16.5" cy="14" r="1.2" />
+  </svg>
+);
 
 const IconBidding = ({ className = "" }: { className?: string }) => (
   <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -124,6 +139,8 @@ type NavItem = {
   path?: string;
   permission?: string;
   subItems?: SubNavItem[];
+  /** Small label next to the name, e.g. "Soon" for Phase 2 features. */
+  badge?: string;
 };
 
 /* -------------------- Permission Helper -------------------- */
@@ -138,7 +155,7 @@ const hasPermission = (user: any, permKey?: string): boolean => {
 };
 
 /* -------------------- Nav Config -------------------- */
-const getNavItems = (role: string): NavItem[] => {
+const getNavItems = (role: string, sellerType: SellerType): NavItem[] => {
   const r = (role || "buyer").toLowerCase();
 
   // Admin panel: flat, e-commerce style menu (no single-item dropdowns)
@@ -153,11 +170,24 @@ const getNavItems = (role: string): NavItem[] => {
     { name: "Site Settings", icon: <IconSettings />, path: "/admin/settings", permission: "site_settings.view" },
   ];
 
+  // Individual seller: a simple panel for selling own used items (no dashboard, analytics or earnings)
+  if (r === "seller" && sellerType === "individual") return [
+    { name: "My Listings", icon: <IconProducts />, path: "/seller/products", permission: "products.view" },
+    { name: "Order Requests", icon: <IconOrders />, path: "/seller/orders", permission: "orders.view" },
+    BIDDING_ENABLED
+      ? { name: "Bidding", icon: <IconBidding />, path: "/seller/bidding", permission: "bidding.view" }
+      : { name: "Bidding", icon: <IconBidding />, path: "/seller/bidding", badge: "Soon" },
+    { name: "Chat", icon: <IconChat />, path: "/seller/chat", badge: "Soon" },
+    { name: "Wallet", icon: <IconWallet />, path: "/seller/wallet", badge: "Soon" },
+    { name: "Browse Marketplace", icon: <IconMarketplace />, path: "/welcome" },
+    { name: "Settings", icon: <IconSettings />, path: "/seller/settings", permission: "settings.view" },
+  ];
+
+  // Business seller: full shop panel (auctions are for individual sellers only)
   if (r === "seller") return [
     { name: "Dashboard", icon: <IconDashboard />, path: "/seller/dashboard", permission: "dashboard.view" },
     { name: "Products", icon: <IconProducts />, path: "/seller/products", permission: "products.view" },
     { name: "Orders", icon: <IconOrders />, path: "/seller/orders", permission: "orders.view" },
-    { name: "Bidding", icon: <IconBidding />, path: "/seller/bidding", permission: "bidding.view" },
     { name: "Analytics", icon: <IconAnalytics />, path: "/seller/analytics", permission: "analytics.view" },
     { name: "Earnings", icon: <IconEarnings />, path: "/seller/earnings", permission: "earnings.view" },
     { name: "Settings", icon: <IconSettings />, path: "/seller/settings", permission: "settings.view" },
@@ -190,6 +220,7 @@ const getNavItems = (role: string): NavItem[] => {
     // ✅ My Cart — direct link, NO dropdown
     { name: "My Cart", icon: <IconCart />, path: "/cart" },
     { name: "Purchases & payments", icon: <IconPayments />, path: "/buyer/wallet", permission: "wallet.view" },
+    { name: "Wallet", icon: <IconWallet />, path: "/buyer/my-wallet", permission: "wallet.view", badge: "Soon" },
     // ✅ Settings — direct link, NO submenu (no dropdown neeche)
     { name: "User Profile", icon: <IconSettings />, path: "/profile", permission: "profile.view" },
   ];
@@ -214,7 +245,7 @@ const AppSidebar: React.FC = () => {
       if (!active) return;
       if (!effectiveUser) { setNavItems([]); return; }
       setUser(effectiveUser);
-      const rawItems = getNavItems(effectiveUser.role || "buyer").filter((item) => BIDDING_ENABLED || item.permission !== "bidding.view");
+      const rawItems = getNavItems(effectiveUser.role || "buyer", getSellerType(effectiveUser)).filter((item) => BIDDING_ENABLED || item.permission !== "bidding.view");
       const filtered = rawItems.map((item) => {
         if (item.permission && !hasPermission(effectiveUser, item.permission)) return null;
         if (item.subItems) {
@@ -391,6 +422,11 @@ const AppSidebar: React.FC = () => {
                         {nav.icon}
                       </span>
                       {showLabels && <span className="truncate">{nav.name}</span>}
+                      {showLabels && nav.badge && (
+                        <span className="ml-auto shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                          {nav.badge}
+                        </span>
+                      )}
                     </Link>
                   )
                 )}

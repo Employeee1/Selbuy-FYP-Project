@@ -90,7 +90,7 @@ export default function RecommendationShelf({ title = "Recommended for you", lim
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {products.map((product) => (
-            <article key={product.id} className="group overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-white/10 dark:bg-gray-800 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <article key={product.id} className="group flex flex-col overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm dark:border-white/10 dark:bg-gray-800 transition hover:-translate-y-0.5 hover:shadow-lg">
               <Link to={`/product/${product.id}`} onClick={() => void trackRecommendationSignal("click", product.id)} className="block">
                 <div className="aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-gray-700">
                   {product.images?.[0] ? <img src={product.images[0]} alt={product.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} /> : <div className="grid h-full place-items-center text-xs text-slate-400">Image unavailable</div>}
@@ -102,7 +102,7 @@ export default function RecommendationShelf({ title = "Recommended for you", lim
                   {product.recommendation_reason && <p className="mt-1 line-clamp-2 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">{product.recommendation_reason}</p>}
                 </div>
               </Link>
-              <button type="button" onClick={() => void handleAdd(product)} className="mx-3 mb-3 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"><ShoppingCart size={13} />Add to cart</button>
+              <button type="button" onClick={() => void handleAdd(product)} className="mx-3 mb-3 mt-auto inline-flex self-start items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"><ShoppingCart size={13} />Add to cart</button>
             </article>
           ))}
         </div>

@@ -1,5 +1,5 @@
 import { BIDDING_ENABLED } from "../lib/features";
-import { displayCondition } from "../lib/condition";
+import { displayCondition, USED_CONDITIONS } from "../lib/condition";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { CATEGORY_NAMES } from "../lib/categories";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +8,13 @@ import { API_BASE } from "../lib/api";
 import LoadingState, { Spinner } from "../components/common/LoadingState";
 import { connectRealtime } from "../lib/realtime";
 import ModalShell from "../components/common/ModalShell";
+
+/** Condition to preselect in the listing form: business = New; individual = the saved grade, else Used. */
+function editCondition(saved: string | null | undefined, sellerType: string): string {
+  if (sellerType === "business") return "New";
+  const value = String(saved || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  return USED_CONDITIONS.some((c) => c.value === value) ? value : "used";
+}
 
 /* ============================================================================
    TYPES — match backend ProductControllers + products table
@@ -169,7 +176,7 @@ function ProductModal({
     old_price: product?.old_price?.toString() || "",
     // old listings may still carry a retired category name: make the seller choose a current one
     category: product?.category && CATEGORY_NAMES.includes(product.category) ? product.category : "",
-    condition: displayCondition(product?.condition) || (sellerType === "business" ? "New" : "Used"),
+    condition: editCondition(product?.condition, sellerType),
     location: product?.location || "",
     images: (product?.images || []) as string[],
     is_auction: product?.is_auction || false,
@@ -187,7 +194,7 @@ function ProductModal({
     if (!form.category.trim()) e.category = "Choose a category";
     if (!form.price || !Number.isFinite(price) || price <= 0) e.price = "Enter a price greater than 0";
     else if (price > 100_000_000) e.price = "Price can be at most Rs. 100,000,000";
-    if (form.old_price && !form.is_auction) {
+    if (sellerType === "business" && form.old_price && !form.is_auction) {
       const oldPrice = Number(form.old_price);
       if (!Number.isFinite(oldPrice) || oldPrice <= price) e.old_price = "Original price must be higher than the selling price";
     }
@@ -258,7 +265,8 @@ function ProductModal({
       title: form.title.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      old_price: form.old_price ? Number(form.old_price) : null,
+      // Individual sellers have no "old price" (it is for business discounts).
+      old_price: sellerType === "business" && form.old_price ? Number(form.old_price) : null,
       category: form.category,
       condition: form.condition,
       location: form.location.trim(),
@@ -290,9 +298,9 @@ function ProductModal({
       onClose={onClose}
       ariaLabelledBy="product-modal-title"
       initialFocusRef={titleInputRef}
-      contentClassName="max-w-3xl"
+      contentClassName="max-w-5xl"
     >
-      <div className="flex max-h-[min(90dvh,800px)] flex-col overflow-hidden rounded-2xl border border-white/60 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+      <div className="flex max-h-[min(92dvh,860px)] flex-col overflow-hidden rounded-2xl border border-white/60 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900">
         <div className="flex flex-shrink-0 items-center justify-between border-b border-gray-100 bg-gradient-to-r from-[#050B14] via-[#0B192C] to-[#102A43] px-5 py-4 sm:px-7 dark:border-gray-800">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-200">
@@ -315,7 +323,9 @@ function ProductModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-5">
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Add clear details and photos so buyers can find and trust your listing.
             </p>
@@ -354,17 +364,19 @@ function ProductModal({
               {errors.price && <p className="mt-1 text-xs text-red-500">{errors.price}</p>}
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Old Price (optional)</label>
-              <input
-                type="number"
-                value={form.old_price}
-                onChange={(e) => setForm((f) => ({ ...f, old_price: e.target.value }))}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                placeholder="0"
-              />
-              {errors.old_price && <p className="mt-1 text-xs text-red-500">{errors.old_price}</p>}
-            </div>
+            {sellerType === "business" && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Old Price (optional)</label>
+                <input
+                  type="number"
+                  value={form.old_price}
+                  onChange={(e) => setForm((f) => ({ ...f, old_price: e.target.value }))}
+                  className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                  placeholder="0"
+                />
+                {errors.old_price && <p className="mt-1 text-xs text-red-500">{errors.old_price}</p>}
+              </div>
+            )}
 
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Category</label>
@@ -395,7 +407,9 @@ function ProductModal({
                   onChange={(e) => setForm((f) => ({ ...f, condition: e.target.value }))}
                   className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 >
-                  <option value="Used">Used</option>
+                  {USED_CONDITIONS.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
                 </select>
               )}
             </div>
@@ -524,6 +538,9 @@ function ProductModal({
             )}
             </div>
           </div>
+          <ListingPreview form={form} sellerType={sellerType} />
+          </div>
+          </div>
           <div className="flex flex-shrink-0 justify-end gap-2 border-t border-gray-100 bg-white px-5 py-4 dark:border-gray-800 dark:bg-gray-900 sm:px-7">
             <button
               type="button"
@@ -544,6 +561,126 @@ function ProductModal({
       </div>
     </ModalShell>
   );
+}
+
+/* ============================================================================
+   LIVE PREVIEW: how the listing will look to buyers, updated as the seller types
+   ============================================================================ */
+
+function ListingPreview({
+  form,
+  sellerType,
+}: {
+  form: {
+    title: string;
+    description: string;
+    price: string;
+    old_price: string;
+    category: string;
+    condition: string;
+    location: string;
+    images: string[];
+    is_auction: boolean;
+    auction_end: string;
+    stock: string;
+  };
+  sellerType: "individual" | "business";
+}) {
+  const [active, setActive] = useState(0);
+  const image = form.images[Math.min(active, form.images.length - 1)] || "";
+  const price = Number(form.price);
+  const oldPrice = Number(form.old_price);
+  const hasPrice = form.price !== "" && Number.isFinite(price) && price > 0;
+  const showOld = sellerType === "business" && !form.is_auction && hasPrice && Number.isFinite(oldPrice) && oldPrice > price;
+  const discount = showOld ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+  const condition = sellerType === "business" ? "New" : displayCondition(form.condition);
+  const stock = Number(form.stock);
+
+  return (
+    <aside className="lg:sticky lg:top-0 lg:self-start">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Live preview</p>
+        <p className="text-[11px] text-gray-400 dark:text-gray-500">What buyers will see</p>
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <div className="relative aspect-square bg-gray-100 dark:bg-gray-900">
+          {image ? (
+            <img src={image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-500">
+              <svg className="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span className="text-xs">Your first photo appears here</span>
+            </div>
+          )}
+          <div className="absolute left-2 top-2 flex flex-wrap gap-1.5">
+            {condition && (
+              <span className="rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-gray-800 shadow-sm">{condition}</span>
+            )}
+            {form.is_auction && (
+              <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">Auction</span>
+            )}
+          </div>
+          {discount > 0 && (
+            <span className="absolute right-2 top-2 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">-{discount}%</span>
+          )}
+        </div>
+
+        {form.images.length > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto border-b border-gray-100 p-2 dark:border-gray-700">
+            {form.images.map((img, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActive(idx)}
+                className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 ${idx === active ? "border-indigo-500" : "border-transparent"}`}
+                aria-label={`Show photo ${idx + 1}`}
+              >
+                <img src={img} alt="" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-2 p-4">
+          {form.category && (
+            <p className="text-[11px] font-medium uppercase tracking-wide text-indigo-600 dark:text-indigo-400">{form.category}</p>
+          )}
+          <h3 className={`line-clamp-2 font-semibold ${form.title.trim() ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-gray-500"}`}>
+            {form.title.trim() || "Your product title"}
+          </h3>
+          <div className="flex items-baseline gap-2">
+            <span className={`text-lg font-bold ${hasPrice ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-gray-500"}`}>
+              {formatCurrency(hasPrice ? price : 0)}
+            </span>
+            {showOld && <span className="text-sm text-gray-400 line-through">{formatCurrency(oldPrice)}</span>}
+            {form.is_auction && hasPrice && <span className="text-xs text-gray-500 dark:text-gray-400">starting bid</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+            <span>{form.location.trim() || "Location not set"}</span>
+            {sellerType === "business" && !form.is_auction && Number.isInteger(stock) && stock > 0 && (
+              <span>{stock} in stock</span>
+            )}
+          </div>
+          {form.description.trim() && (
+            <p className="line-clamp-3 border-t border-gray-100 pt-2 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-300">
+              {form.description.trim()}
+            </p>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** Stock shown to business sellers: the count, flagged red when one item (or none) is left. */
+function StockLabel({ product }: { product: Product }) {
+  if (product.is_auction) return <span className="text-gray-400 dark:text-gray-500">—</span>;
+  const stock = Number(product.stock ?? 1);
+  if (stock <= 0) return <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">Out of stock</span>;
+  if (stock === 1) return <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">1 · last item</span>;
+  return <span className="text-gray-600 dark:text-gray-300">{stock} in stock</span>;
 }
 
 /* ============================================================================
@@ -572,6 +709,8 @@ export default function Products() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [sellerId, setSellerId] = useState<string | null>(null);
   const [sellerType, setSellerType] = useState<"individual" | "business">("individual");
+  // ?stock=low (from the dashboard's "Restock" alert): show only listings on their last item
+  const lowStockOnly = new URLSearchParams(location.search).get("stock") === "low";
 
   const pushToast = (message: string, type: "ok" | "err" = "ok") => {
     const id = String(Date.now());
@@ -597,23 +736,26 @@ export default function Products() {
   }, [location.pathname, navigate]);
 
   // Fetch products from backend
-  const fetchProducts = useCallback(async () => {
+  // silent = refresh in the background without the loading screen (used for live updates)
+  const fetchProducts = useCallback(async (silent = false) => {
     const sid = getSellerId();
     if (!sid) {
       setLoading(false);
       pushToast("Please login as seller", "err");
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const { data } = await API.get(`/seller/${sid}`);
       setProducts(data.data || []);
     } catch (err: any) {
       console.error(err);
-      pushToast(err?.response?.data?.message || "Failed to load products", "err");
-      setProducts([]);
+      if (!silent) {
+        pushToast(err?.response?.data?.message || "Failed to load products", "err");
+        setProducts([]);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -621,17 +763,39 @@ export default function Products() {
     fetchProducts();
   }, [fetchProducts]);
 
+  // Live updates: the server sends a change for every active product in the marketplace
+  // (including each view-count bump), so react only to this seller's own listings,
+  // wait for a burst of changes to settle, and refresh without the loading screen.
+  const productIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
+    productIdsRef.current = new Set(products.map((p) => String(p.id)));
+  }, [products]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const disconnect = connectRealtime((event) => {
-      if (event.type === "products") void fetchProducts();
+      if (event.type !== "products") return;
+      const row = (event.data || {}) as { id?: string; seller_id?: string };
+      const mine = row.seller_id
+        ? String(row.seller_id) === String(getSellerId())
+        : productIdsRef.current.has(String(row.id));
+      if (!mine) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void fetchProducts(true), 800);
     });
-    return disconnect;
+    return () => {
+      if (timer) clearTimeout(timer);
+      disconnect();
+    };
   }, [fetchProducts]);
 
   // Client-side filters (search + filters panel)
   const filteredProducts = useMemo(() => {
     let list = [...products];
 
+    // Same rule as the dashboard alert: active, fixed-price, one item (or none) left.
+    if (lowStockOnly) {
+      list = list.filter((p) => p.status === "active" && !p.is_auction && Number(p.stock ?? 1) <= 1);
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
@@ -654,7 +818,7 @@ export default function Products() {
     if (filters.maxPrice) list = list.filter((p) => Number(p.price) <= Number(filters.maxPrice));
 
     return list;
-  }, [products, search, filters]);
+  }, [products, search, filters, lowStockOnly]);
 
   function toggleSelect(id: string) {
     setSelectedIds((prev) => {
@@ -730,7 +894,7 @@ export default function Products() {
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Products</h1>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">{sellerType === "individual" ? "My Listings" : "Products"}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {loading ? <span className="inline-flex items-center gap-1.5"><Spinner size="sm" /> Loading…</span> : `${filteredProducts.length} product${filteredProducts.length !== 1 ? "s" : ""}`}
           </p>
@@ -786,7 +950,7 @@ export default function Products() {
           </div>
 
           <button
-            onClick={fetchProducts}
+            onClick={() => fetchProducts()}
             className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
           >
             Refresh
@@ -804,6 +968,22 @@ export default function Products() {
           </button>
         </div>
       </div>
+
+      {/* Low stock view (opened from the dashboard's Restock alert) */}
+      {lowStockOnly && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200/80 bg-rose-50/70 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
+          <span>
+            <strong>Low stock:</strong> showing active listings on their last item. Click <strong>Edit</strong> to raise the stock.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/seller/products")}
+            className="font-semibold underline-offset-2 hover:underline"
+          >
+            Show all products
+          </button>
+        </div>
+      )}
 
       {/* Filters */}
       {filtersOpen && (
@@ -932,6 +1112,9 @@ export default function Products() {
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Category</th>
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Price</th>
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Location</th>
+                {sellerType === "business" && (
+                  <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Stock</th>
+                )}
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Views</th>
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Status</th>
                 <th className="px-4 py-3 font-semibold text-gray-600 dark:text-gray-300">Created</th>
@@ -941,7 +1124,7 @@ export default function Products() {
             <tbody>
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-gray-400 dark:text-gray-500">
+                  <td colSpan={sellerType === "business" ? 10 : 9} className="px-4 py-12 text-center text-gray-400 dark:text-gray-500">
                     No products found. Click “Add Product” to create one.
                   </td>
                 </tr>
@@ -989,6 +1172,11 @@ export default function Products() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{product.location || "—"}</td>
+                    {sellerType === "business" && (
+                      <td className="px-4 py-3">
+                        <StockLabel product={product} />
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{product.views || 0}</td>
                     <td className="px-4 py-3">
                       <span
@@ -1053,7 +1241,7 @@ export default function Products() {
           {filteredProducts.map((product) => (
             <div
               key={product.id}
-              className="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
+              className="group flex flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
             >
               <div className="relative mb-3">
                 <img
@@ -1078,21 +1266,23 @@ export default function Products() {
               <h3 className="mb-1 truncate font-semibold text-gray-900 dark:text-white">
                 {product.title}
               </h3>
-              <p className="mb-2 text-xs text-gray-400 dark:text-gray-500">
+              <p className="mb-2 truncate text-xs text-gray-400 dark:text-gray-500">
                 {product.category} · {product.location || "—"}
               </p>
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <p className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(Number(product.price))}</p>
-                  {product.old_price && Number(product.old_price) > Number(product.price) && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500 line-through">
-                      {formatCurrency(Number(product.old_price))}
-                    </p>
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{product.views || 0} views</p>
+              {/* price on one line (old price beside it), then views + stock, so every card has the same height */}
+              <div className="mb-1 flex items-baseline gap-2">
+                <p className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(Number(product.price))}</p>
+                {product.old_price && Number(product.old_price) > Number(product.price) && (
+                  <p className="text-xs text-gray-400 dark:text-gray-500 line-through">
+                    {formatCurrency(Number(product.old_price))}
+                  </p>
+                )}
               </div>
-              <div className="flex gap-1">
+              <div className="mb-3 flex items-center justify-between gap-2 text-xs">
+                <span className="text-gray-500 dark:text-gray-400">{product.views || 0} views</span>
+                {sellerType === "business" && <StockLabel product={product} />}
+              </div>
+              <div className="mt-auto flex gap-1">
                 <button
                   onClick={() => setModalProduct(product)}
                   className="flex-1 rounded-lg border border-gray-200 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 dark:border-gray-600 dark:text-gray-300"

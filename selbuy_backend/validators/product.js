@@ -1,4 +1,5 @@
 const { normalizeCategory, CATEGORY_NAMES } = require("./categories");
+const { USED_CONDITIONS, normalizeCondition } = require("./condition");
 
 const MAX_PRICE = 100_000_000; // Rs. 10 crore
 const MAX_IMAGES = 8;
@@ -57,10 +58,10 @@ function validateProductFields(body, { partial = false } = {}) {
     data.category = category;
   }
   if (has("condition")) {
-    const condition = String(body.condition || "").trim().toLowerCase();
-    if (!["new", "used", "pre-owned", "preowned", "refurbished"].includes(condition))
-      return { error: "Condition must be New, Used or Refurbished" };
-    data.condition = condition === "preowned" || condition === "pre-owned" ? "used" : condition;
+    const condition = normalizeCondition(body.condition);
+    if (!["new", "refurbished", ...USED_CONDITIONS].includes(condition))
+      return { error: "Condition must be New, Like new, Used, Fair or Refurbished" };
+    data.condition = condition;
   }
   if (has("location")) {
     if (typeof body.location !== "string" || body.location.trim().length > 120)

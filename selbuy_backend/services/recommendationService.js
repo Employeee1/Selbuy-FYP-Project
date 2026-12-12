@@ -147,7 +147,7 @@ function normalizeText(value) {
 }
 
 function isUsedCondition(condition) {
-  return /used|pre-?owned|second|refurb/i.test(String(condition || ""));
+  return /used|second|refurb|like-?\s?new|fair/i.test(String(condition || ""));
 }
 
 function priceBand(price) {

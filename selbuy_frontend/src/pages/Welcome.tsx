@@ -1,5 +1,6 @@
 import { BIDDING_ENABLED } from "../lib/features";
-import { displayCondition } from "../lib/condition";
+import { roleLabel } from "../lib/sellerType";
+import { displayCondition, isUsedCondition } from "../lib/condition";
 import { appNavigate } from "../lib/navigation";
 import React, {
   useCallback,
@@ -62,6 +63,7 @@ import {
   User,
   LogOut,
   LayoutDashboard,
+  Wallet,
   UserCog,
 } from "lucide-react";
 
@@ -120,7 +122,7 @@ function isLoggedIn(): boolean {
   return Boolean(getAuthToken());
 }
 
-type SessionUser = { name: string; role: string };
+type SessionUser = { name: string; role: string; label: string };
 
 function getSessionUser(): SessionUser | null {
   if (!getAuthToken()) return null;
@@ -128,9 +130,9 @@ function getSessionUser(): SessionUser | null {
     const user = JSON.parse(localStorage.getItem("user") || "null");
     const role = String(user?.role || "buyer").toLowerCase();
     const name = String(user?.name || user?.full_name || user?.email || "My Account");
-    return { name, role };
+    return { name, role, label: role === "seller" ? roleLabel(user) : `${role} account` };
   } catch {
-    return { name: "My Account", role: "buyer" };
+    return { name: "My Account", role: "buyer", label: "buyer account" };
   }
 }
 
@@ -140,6 +142,7 @@ const ACCOUNT_LINKS: Record<string, { label: string; href: string }[]> = {
     { label: "My Account", href: "/buyer/dashboard" },
     { label: "Wishlist", href: "/buyer/wishlist" },
     { label: "My Orders", href: "/buyer/orders" },
+    { label: "Wallet (Soon)", href: "/buyer/my-wallet" },
     ...(BIDDING_ENABLED ? [{ label: "My Bids", href: "/buyer/bids" }] : []),
   ],
   seller: [
@@ -156,6 +159,7 @@ const ACCOUNT_ICONS: Record<string, typeof User> = {
   "/buyer/dashboard": LayoutDashboard,
   "/buyer/wishlist": Heart,
   "/buyer/orders": Package,
+  "/buyer/my-wallet": Wallet,
   "/buyer/bids": Gavel,
   "/seller/products": Store,
   "/seller/orders": Package,
@@ -1965,6 +1969,9 @@ export default function SelbuyMarketplace() {
   });
   // What is typed in the box. The product list only reloads when a search is submitted.
   const [searchText, setSearchText] = useState(query);
+  // Typo correction from the server ("ipone" -> "iphone"); exactSearch = "search instead for" the typed words
+  const [searchCorrection, setSearchCorrection] = useState<{ original: string; corrected: string } | null>(null);
+  const [exactSearch, setExactSearch] = useState(false);
   const [location, setLocation] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedSub, setSelectedSub] = useState<string | null>(null);
@@ -2052,19 +2059,22 @@ export default function SelbuyMarketplace() {
   };
 
   const removeItem = async (id: string) => {
-    setCartSyncing(true);
+    // Take the item off the screen at once; the server call runs behind it.
+    setCart((current) => current.filter((c) => c.id !== id));
     setCartError("");
     try {
       await apiGuestCartRemove(id);
-      const items = await apiFetchGuestCart();
-      setCart(items);
       void trackRecommendationSignal("remove_from_cart", String(id));
     } catch (removeError) {
       const message = removeError instanceof Error ? removeError.message : "Unable to remove cart item";
       setCartError(message);
       console.error("Welcome cart removal failed:", message);
-    } finally {
-      setCartSyncing(false);
+      // The removal failed: reload the cart so the item comes back.
+      try {
+        setCart(await apiFetchGuestCart());
+      } catch {
+        /* the error above is already shown */
+      }
     }
   };
 
@@ -2124,7 +2134,7 @@ export default function SelbuyMarketplace() {
   };
 
   const listedProducts = useMemo(() => {
-    const isUsed = (c?: string) => /used|pre-?owned|second|refurb/i.test(c || "");
+    const isUsed = isUsedCondition;
     const out = products.filter((p) => {
       if (fCondition === "used" && !isUsed(p.condition)) return false;
       if (fCondition === "new" && isUsed(p.condition)) return false;
@@ -2330,6 +2340,7 @@ export default function SelbuyMarketplace() {
       if (selectedCategory) params.set("category", selectedCategory);
       if (location && location !== "All") params.set("location", location);
       if (query.trim()) params.set("search", query.trim());
+      if (query.trim() && exactSearch) params.set("exact", "1");
 
       const fetchPage = async (page: number) => {
         const pageParams = new URLSearchParams(params);
@@ -2343,10 +2354,17 @@ export default function SelbuyMarketplace() {
         if (!result.success || !Array.isArray(result.data)) {
           throw new Error(result.message || "Products could not be loaded");
         }
-        return result as { success: true; data: ApiProduct[]; total?: number; count?: number };
+        return result as {
+          success: true;
+          data: ApiProduct[];
+          total?: number;
+          count?: number;
+          searchCorrection?: { original: string; corrected: string };
+        };
       };
 
       const firstPage = await fetchPage(1);
+      setSearchCorrection(firstPage.searchCorrection || null);
       const total = Number(firstPage.total ?? firstPage.count ?? firstPage.data.length);
       const pageCount = Math.ceil(total / 200);
       const pages: ApiProduct[][] = [firstPage.data];
@@ -2376,7 +2394,7 @@ export default function SelbuyMarketplace() {
       clearTimeout(timeout);
       if (!silent) setLoading(false);
     }
-  }, [selectedCategory, location, query]);
+  }, [selectedCategory, location, query, exactSearch]);
 
   useEffect(() => {
     fetchProducts();
@@ -2536,6 +2554,7 @@ export default function SelbuyMarketplace() {
   const submitSearch = (text: string) => {
     const term = text.trim();
     saveRecentSearch(term);
+    setExactSearch(false);
     if (term === query) void fetchProducts();
     else setQuery(term);
     setVisibleCount(12);
@@ -2884,7 +2903,7 @@ export default function SelbuyMarketplace() {
                   >
                     <div style={{ padding: "8px 12px 10px", borderBottom: `1px solid ${C.border}`, marginBottom: 4 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text }}>{sessionUser.name}</div>
-                      <div style={{ fontSize: 11.5, color: C.muted, textTransform: "capitalize" }}>{sessionUser.role} account</div>
+                      <div style={{ fontSize: 11.5, color: C.muted, textTransform: "capitalize" }}>{sessionUser.label}</div>
                     </div>
                     {accountLinks.map((link, i) => {
                       const LinkIcon = ACCOUNT_ICONS[link.href] || LayoutDashboard;
@@ -3326,7 +3345,7 @@ export default function SelbuyMarketplace() {
           {(() => {
             const showSidebar = Boolean(query.trim()) || filtersOpen;
             const heading = query.trim()
-              ? <>Search results for &ldquo;{query.trim()}&rdquo;</>
+              ? <>Search results for &ldquo;{searchCorrection ? searchCorrection.corrected : query.trim()}&rdquo;</>
               : <>{selectedCategory ? selectedCategory : "All Products"}{selectedSub ? ` · ${selectedSub}` : ""}</>;
             const list = listedProducts;
             return (
@@ -3348,6 +3367,18 @@ export default function SelbuyMarketplace() {
                         </button>
                       )}
                     </p>
+                    {searchCorrection && !loading && (
+                      <p style={{ margin: "6px 0 0", fontSize: 13.5, color: C.dim }}>
+                        Showing results for <strong style={{ color: C.text }}>{searchCorrection.corrected}</strong>.{" "}
+                        <button
+                          type="button"
+                          onClick={() => setExactSearch(true)}
+                          style={{ background: "none", border: "none", padding: 0, color: C.blue, cursor: "pointer", fontSize: 13.5, fontWeight: 600 }}
+                        >
+                          Search instead for &ldquo;{searchCorrection.original}&rdquo;
+                        </button>
+                      </p>
+                    )}
                   </div>
                   <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
                     {!query.trim() && (

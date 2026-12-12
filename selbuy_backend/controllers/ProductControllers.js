@@ -2,6 +2,8 @@ const { BIDDING_ENABLED } = require("../config/features");
 const supabase = require("../config/supabase");
 const { randomUUID } = require("crypto");
 const { validateProductFields } = require("../validators/product");
+const { USED_CONDITIONS, normalizeCondition, isUsedCondition } = require("../validators/condition");
+const { correctSearch, tokenize } = require("../services/searchCorrection");
 
 const PRODUCT_IMAGE_BUCKET = process.env.PRODUCTS_BUCKET_NAME || process.env.BUCKET_NAME || "product-images";
 
@@ -69,7 +71,7 @@ const createProduct = async (req, res) => {
     } = req.body;
     const seller_id = req.user.id;
     const sellerType = String(req.user.seller_type || "").toLowerCase();
-    const normalizedCondition = String(condition || "").trim().toLowerCase();
+    const normalizedCondition = normalizeCondition(condition);
     const auctionEnabled = is_auction === true;
     const stockCount = Number(stock);
     if (auctionEnabled && !BIDDING_ENABLED) {
@@ -108,7 +110,7 @@ const createProduct = async (req, res) => {
         message: "At least one uploaded product image is required",
       });
     }
-    if (sellerType === "individual" && !["used", "pre-owned", "preowned"].includes(normalizedCondition)) {
+    if (sellerType === "individual" && !isUsedCondition(normalizedCondition)) {
       return res.status(400).json({
         success: false,
         message: "Individual sellers may list used products only",
@@ -206,6 +208,7 @@ const getAllProducts = async (req, res) => {
       condition,
       seller_type,
       sort = "newest",
+      exact,
     } = req.query;
 
     const pageNum = Math.max(1, Number(page) || 1);
@@ -240,9 +243,22 @@ const getAllProducts = async (req, res) => {
       query = query.ilike("location", `%${String(location).trim().replace(/[%_]/g, "")}%`);
     }
 
+    // Search: every word must appear in the title, description or category (in any order).
+    // Misspelled words are corrected first ("ipone" -> "iphone"); exact=1 searches the words as typed.
+    let searchCorrection = null;
     if (search && String(search).trim()) {
-      const term = String(search).trim().slice(0, 100).replace(/[%_,()]/g, "");
-      if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%`);
+      const typed = String(search).trim().slice(0, 100);
+      let words = tokenize(typed).slice(0, 8);
+      if (String(exact) !== "1") {
+        const result = await correctSearch(typed);
+        if (result.changed) {
+          searchCorrection = { original: typed, corrected: result.corrected };
+          words = result.words.slice(0, 8);
+        }
+      }
+      for (const word of words) {
+        query = query.or(`title.ilike.%${word}%,description.ilike.%${word}%,category.ilike.%${word}%`);
+      }
     }
 
     if (!BIDDING_ENABLED) {
@@ -253,7 +269,11 @@ const getAllProducts = async (req, res) => {
       query = query.eq("is_auction", false);
     }
     if (condition && String(condition).trim()) {
-      query = query.ilike("condition", String(condition).trim());
+      const wanted = normalizeCondition(condition);
+      // "Used" means any second-hand grade (Like new, Used, Fair).
+      query = wanted === "used"
+        ? query.in("condition", [...USED_CONDITIONS, "Used"])
+        : query.ilike("condition", wanted);
     }
     if (min_price !== undefined && String(min_price).trim() !== "") {
       const value = Number(min_price);
@@ -321,6 +341,7 @@ const getAllProducts = async (req, res) => {
       total: count || 0,
       page: pageNum,
       data: data || [],
+      ...(searchCorrection ? { searchCorrection } : {}),
     });
   } catch (error) {
     console.error("Get Products Error:", error);
@@ -493,7 +514,7 @@ const updateProduct = async (req, res) => {
     }
     if (req.user.role === "seller") {
       const sellerType = String(req.user.seller_type || "").toLowerCase();
-      const conditionValue = String(updateData.condition ?? product.condition ?? "").trim().toLowerCase();
+      const conditionValue = normalizeCondition(updateData.condition ?? product.condition);
       const auctionEnabled = updateData.is_auction ?? product.is_auction;
       if (auctionEnabled && sellerType !== "individual") {
         return res.status(400).json({
@@ -501,7 +522,7 @@ const updateProduct = async (req, res) => {
           message: "Live auctions require a seller classified as individual",
         });
       }
-      if (sellerType === "individual" && !["used", "pre-owned", "preowned"].includes(conditionValue)) {
+      if (sellerType === "individual" && !isUsedCondition(conditionValue)) {
         return res.status(400).json({ success: false, message: "Individual sellers may list used products only" });
       }
       if (sellerType === "business" && (conditionValue !== "new" || auctionEnabled)) {

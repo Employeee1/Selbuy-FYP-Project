@@ -4,6 +4,7 @@ import { useSidebar } from "../context/SidebarContext";
 import NotificationDropdown from "../components/header/OrderNotificationDropdown";
 import UserDropdown from "../components/header/UserDropdown";
 import { ThemeToggleButton } from "../components/common/ThemeToggleButton";
+import { getSellerType } from "../lib/sellerType";
 
 const AppHeader: React.FC = () => {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
@@ -35,6 +36,11 @@ const AppHeader: React.FC = () => {
       "/admin/bidding": "Bidding",
       "/seller/dashboard": "Dashboard",
       "/seller/add-product": "Add Product",
+      "/seller/chat": "Chat",
+      "/seller/wallet": "Wallet",
+      ...(role === "seller" && getSellerType() === "individual"
+        ? { "/seller/products": "My Listings", "/seller/orders": "Order Requests" }
+        : {}),
       "/buyer/dashboard": "My Account",
     };
     if (known[path]) return known[path];

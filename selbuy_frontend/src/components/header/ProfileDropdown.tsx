@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { ChevronDown, Gavel, Heart, LayoutDashboard, LogOut, Package, Store, User, UserCog } from "lucide-react";
+import { ChevronDown, Gavel, Heart, LayoutDashboard, LogOut, Package, Store, User, UserCog, Wallet } from "lucide-react";
 import { BIDDING_ENABLED } from "../../lib/features";
+import { roleLabel } from "../../lib/sellerType";
 
 /**
  * Account menu used in the store header (Profile / My Account / Wishlist / My Orders pages).
@@ -10,7 +11,7 @@ import { BIDDING_ENABLED } from "../../lib/features";
  * on every store page.
  */
 
-type StoredUser = { name?: string; full_name?: string; email?: string; role?: string };
+type StoredUser = { name?: string; full_name?: string; email?: string; role?: string; seller_type?: string | null };
 
 function readStoredUser(): StoredUser | null {
   try {
@@ -39,6 +40,7 @@ const ACCOUNT_LINKS: Record<string, { label: string; href: string }[]> = {
     { label: "My Account", href: "/buyer/dashboard" },
     { label: "Wishlist", href: "/buyer/wishlist" },
     { label: "My Orders", href: "/buyer/orders" },
+    { label: "Wallet (Soon)", href: "/buyer/my-wallet" },
     ...(BIDDING_ENABLED ? [{ label: "My Bids", href: "/buyer/bids" }] : []),
   ],
   seller: [
@@ -55,6 +57,7 @@ const ACCOUNT_ICONS: Record<string, typeof User> = {
   "/buyer/dashboard": LayoutDashboard,
   "/buyer/wishlist": Heart,
   "/buyer/orders": Package,
+  "/buyer/my-wallet": Wallet,
   "/buyer/bids": Gavel,
   "/seller/products": Store,
   "/seller/orders": Package,
@@ -117,7 +120,7 @@ export default function ProfileDropdown() {
         <div role="menu" className="sk-menu">
           <div className="sk-menu-head">
             <div className="sk-menu-name">{name}</div>
-            <div className="sk-menu-role">{role} account</div>
+            <div className="sk-menu-role">{role === "seller" ? roleLabel(user) : `${role} account`}</div>
           </div>
           {links.map((link, i) => {
             const LinkIcon = ACCOUNT_ICONS[link.href] || LayoutDashboard;

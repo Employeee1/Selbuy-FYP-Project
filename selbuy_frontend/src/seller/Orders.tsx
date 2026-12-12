@@ -5,6 +5,7 @@ import {
   useMemo,
 } from "react";
 import { API_BASE } from "../lib/api";
+import { getSellerType } from "../lib/sellerType";
 import LoadingState from "../components/common/LoadingState";
 
 
@@ -107,6 +108,20 @@ const NEXT_STEP: Partial<Record<OrderStatus, { status: OrderStatus; label: strin
   Shipped: { status: "Delivered", label: "Mark delivered" },
 };
 
+/**
+ * An individual seller hands the item over in person, so there is no "Shipped" step:
+ * an accepted order goes straight to Delivered. (Old orders already Shipped can still be delivered.)
+ */
+const isIndividual = () => getSellerType() === "individual";
+function allowedTransitions(status: OrderStatus): OrderStatus[] {
+  return isIndividual() && status === "Processing" ? ["Delivered"] : VALID_TRANSITIONS[status];
+}
+function nextStep(status: OrderStatus) {
+  return isIndividual() && status === "Processing"
+    ? { status: "Delivered" as OrderStatus, label: "Mark delivered" }
+    : NEXT_STEP[status];
+}
+
 const PAYMENT_STYLES: Record<PaymentStatus, string> = {
   Paid: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
   Pending: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
@@ -171,7 +186,7 @@ function OrderDetailPanel({
   onClose: () => void;
   onUpdateStatus: (status: OrderStatus) => void;
 }) {
-  const allowed = VALID_TRANSITIONS[order.status];
+  const allowed = allowedTransitions(order.status);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm">
@@ -429,7 +444,7 @@ export default function Orders() {
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Orders</h1>
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">{getSellerType() === "individual" ? "Order Requests" : "Orders"}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {filteredOrders.length} order{filteredOrders.length !== 1 ? "s" : ""} found
           </p>
@@ -582,7 +597,7 @@ export default function Orders() {
               {filteredOrders.map((order) => {
                 const first = order.items[0];
                 const qty = order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-                const next = NEXT_STEP[order.status];
+                const next = nextStep(order.status);
                 const busy = updatingId === order.id;
                 return (
                   <tr

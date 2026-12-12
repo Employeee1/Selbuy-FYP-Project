@@ -217,6 +217,11 @@ exports.updateSellerOrderStatus = async (req, res) => {
         processing: ["shipped"],
         shipped: ["delivered"],
       };
+      // Migration 018: an individual seller hands the item over in person, so an
+      // accepted order may go straight to delivered (no shipped step).
+      if (String(req.user?.seller_type || "").toLowerCase() !== "business") {
+        allowedNext.processing = ["shipped", "delivered"];
+      }
 
       if (!allowedNext[currentStatus]?.includes(status)) {
         return res.status(409).json({ success: false, message: `Cannot move order from ${order.status} to ${status}` });

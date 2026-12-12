@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "test": "node --test tests/recommendation.test.js tests/contactSharing.test.js tests/authCache.test.js tests/emailVerification.test.js"
+    "test": "node --test tests/recommendation.test.js tests/contactSharing.test.js tests/authCache.test.js tests/emailVerification.test.js tests/searchCorrection.test.js"
   },
   "keywords": [],
   "author": "",

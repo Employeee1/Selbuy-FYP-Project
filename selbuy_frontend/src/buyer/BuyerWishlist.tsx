@@ -316,16 +316,16 @@ export default function BuyerWishlist() {
       ) : view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((item) => (
-            <div key={item.id} className={`overflow-hidden rounded-2xl border bg-white dark:bg-gray-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${selected.includes(item.id) ? "border-indigo-300 ring-2 ring-indigo-100 dark:ring-indigo-500/20" : "border-slate-200 dark:border-gray-700"}`}>
+            <div key={item.id} className={`flex flex-col overflow-hidden rounded-2xl border bg-white dark:bg-gray-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${selected.includes(item.id) ? "border-indigo-300 ring-2 ring-indigo-100 dark:ring-indigo-500/20" : "border-slate-200 dark:border-gray-700"}`}>
               <div className="relative">
                 <Thumb item={item} size="block h-48 w-full rounded-none" />
                 <input type="checkbox" aria-label={`Select ${item.title}`} checked={selected.includes(item.id)} onChange={() => toggle(item.id)} className="absolute left-3 top-3 h-4 w-4 accent-indigo-600" />
               </div>
-              <div className="space-y-2 p-4">
+              <div className="flex flex-1 flex-col gap-2 p-4">
                 <Link to={`/product/${item.id}`} className="line-clamp-1 font-semibold text-slate-900 dark:text-white hover:text-indigo-600">{item.title || "Product"}</Link>
-                <p className="text-xs text-slate-500 dark:text-gray-400">{[item.product?.category, item.product?.location].filter(Boolean).join(" · ") || "—"}</p>
+                <p className="truncate text-xs text-slate-500 dark:text-gray-400">{[item.product?.category, item.product?.location].filter(Boolean).join(" · ") || "—"}</p>
                 <p className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatPrice(item.price)}</p>
-                <Actions item={item} />
+                <div className="mt-auto pt-1"><Actions item={item} /></div>
               </div>
             </div>
           ))}

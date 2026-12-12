@@ -8,7 +8,7 @@ type SuggestProduct = { id: string; title: string; category?: string; price?: nu
 type CategoryNode = { name: string; subs: string[] };
 
 type Item =
-  | { kind: "search"; text: string }
+  | { kind: "search"; text: string; didYouMean?: boolean }
   | { kind: "recent"; text: string }
   | { kind: "category"; main: string; sub?: string; label: string }
   | { kind: "product"; product: SuggestProduct };
@@ -71,6 +71,8 @@ export default function SearchSuggest({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [products, setProducts] = useState<SuggestProduct[]>([]);
+  // spelling correction from the server, e.g. "samsng" -> "samsung"
+  const [corrected, setCorrected] = useState("");
   const [loading, setLoading] = useState(false);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,6 +82,7 @@ export default function SearchSuggest({
   useEffect(() => {
     if (term.length < 1) {
       setProducts([]);
+      setCorrected("");
       return;
     }
     const controller = new AbortController();
@@ -88,7 +91,10 @@ export default function SearchSuggest({
       try {
         const res = await fetch(`${API_BASE}/products/suggest?q=${encodeURIComponent(term)}`, { signal: controller.signal });
         const json = await res.json();
-        if (json?.success) setProducts(Array.isArray(json.products) ? json.products : []);
+        if (json?.success) {
+          setProducts(Array.isArray(json.products) ? json.products : []);
+          setCorrected(typeof json.corrected === "string" ? json.corrected : "");
+        }
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) setProducts([]);
       } finally {
@@ -124,12 +130,15 @@ export default function SearchSuggest({
       .slice(0, 2)
       .map((text) => ({ kind: "recent", text }));
     return [
+      ...(corrected && corrected.toLowerCase() !== term.toLowerCase()
+        ? [{ kind: "search" as const, text: corrected, didYouMean: true }]
+        : []),
       { kind: "search", text: term },
       ...recentMatches,
       ...categoryItems,
       ...products.map((product) => ({ kind: "product" as const, product })),
     ];
-  }, [term, recent, categoryItems, products]);
+  }, [term, recent, categoryItems, products, corrected]);
 
   useEffect(() => setActive(-1), [term]);
 
@@ -284,7 +293,7 @@ export default function SearchSuggest({
                 <button type="button" {...common}>
                   <Search size={15} style={{ color: "var(--dim)" }} />
                   <span>
-                    Search for “<strong>{item.text}</strong>”
+                    {item.didYouMean ? "Did you mean" : "Search for"} “<strong>{item.text}</strong>”{item.didYouMean ? "?" : ""}
                   </span>
                 </button>
               );

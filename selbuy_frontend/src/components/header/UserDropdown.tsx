@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router";
+import { roleLabel } from "../../lib/sellerType";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 
@@ -30,6 +31,7 @@ interface StoredUser {
   name?: string;
   email?: string;
   role?: string;
+  seller_type?: string | null;
   profilePicture?: string;
   profilePic?: string;
   avatar?: string;
@@ -96,7 +98,7 @@ export default function UserDropdown() {
 
   const name = displayName(user);
   const initials = initialsFrom(name);
-  const role = String(user?.role || "").trim() || "User";
+  const role = roleLabel(user) || "User";
 
   // ─── Logic bilkul same (touch nahi kiya) ───────────────────────────
   const loadProfileImage = useCallback(async () => {

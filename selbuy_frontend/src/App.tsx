@@ -3,7 +3,8 @@ import StoreShell from "./layout/StoreShell";
 import { lazy, startTransition, Suspense, useEffect } from "react";
 import PageLoader from "./components/common/PageLoader";
 import { registerNavigate } from "./lib/navigation";
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from "react-router";
+import { BrowserRouter as Router, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { getSellerType } from "./lib/sellerType";
 
 import Welcome from "./pages/Welcome";
 
@@ -41,6 +42,7 @@ const AdminDashboard = lazy(() => import("./admin/Dashboard"));
 const Products = lazy(() => import("./seller/Products"));
 const Orders = lazy(() => import("./seller/Orders"));
 const Bids = lazy(() => import("./seller/Bids"));
+const ComingSoon = lazy(() => import("./seller/ComingSoon"));
 const UserManagement = lazy(() => import("./admin/UserManagement"));
 const AdminWorkspace = lazy(() => import("./admin/AdminWorkspace"));
 const AdminProducts = lazy(() => import("./admin/AdminProducts"));
@@ -159,7 +161,15 @@ function SessionValidator() {
   return null;
 }
 
-// AppLayout ke andar add karo:
+/** Dashboard, analytics and earnings are for business sellers; individual sellers go to their listings. */
+function BusinessSellerOnly() {
+  return getSellerType() === "business" ? <Outlet /> : <Navigate to="/seller/products" replace />;
+}
+
+/** Bidding and chat are for individual sellers; business sellers go to their dashboard. */
+function IndividualSellerOnly() {
+  return getSellerType() === "individual" ? <Outlet /> : <Navigate to="/seller/dashboard" replace />;
+}
 
 
 function ProfileRoute() {
@@ -219,7 +229,9 @@ export default function App() {
        
              
             <Route element={<RoleGuard roles={["seller"]} permission="dashboard.view" />}>
-              <Route path="/seller/dashboard" element={<SellerDashboard />} />
+              <Route element={<BusinessSellerOnly />}>
+                <Route path="/seller/dashboard" element={<SellerDashboard />} />
+              </Route>
             </Route>
             <Route element={<RoleGuard roles={["seller"]} permission="products.add" />}>
               <Route path="/seller/add-product" element={<Products />} />
@@ -227,17 +239,26 @@ export default function App() {
             <Route element={<RoleGuard roles={["seller"]} permission="products.view" />}>
               <Route path="/seller/products" element={<Products />} />
             </Route>
-            <Route element={<RoleGuard roles={["seller"]} permission="bidding.view" />}>
-              <Route path="/seller/bidding" element={BIDDING_ENABLED ? <Bids /> : <Navigate to="/seller/dashboard" replace />} />
+            {/* Bidding and chat are individual-seller features; until Phase 2 they show "Coming soon" */}
+            <Route element={<RoleGuard roles={["seller"]} permission={BIDDING_ENABLED ? "bidding.view" : undefined} />}>
+              <Route element={<IndividualSellerOnly />}>
+                <Route path="/seller/bidding" element={BIDDING_ENABLED ? <Bids /> : <ComingSoon feature="bidding" />} />
+                <Route path="/seller/chat" element={<ComingSoon feature="chat" />} />
+                <Route path="/seller/wallet" element={<ComingSoon feature="wallet" />} />
+              </Route>
             </Route>
             <Route element={<RoleGuard roles={["seller"]} permission="orders.view" />}>
               <Route path="/seller/orders" element={<Orders />} />
             </Route>
             <Route element={<RoleGuard roles={["seller"]} permission="analytics.view" />}>
-              <Route path="/seller/analytics" element={<SellerAnalytics />} />
+              <Route element={<BusinessSellerOnly />}>
+                <Route path="/seller/analytics" element={<SellerAnalytics />} />
+              </Route>
             </Route>
             <Route element={<RoleGuard roles={["seller"]} permission="earnings.view" />}>
-              <Route path="/seller/earnings" element={<SellerEarnings />} />
+              <Route element={<BusinessSellerOnly />}>
+                <Route path="/seller/earnings" element={<SellerEarnings />} />
+              </Route>
             </Route>
             <Route element={<RoleGuard roles={["seller"]} permission="settings.view" />}>
               <Route path="/seller/settings" element={<UserProfiles />} />
@@ -279,6 +300,7 @@ export default function App() {
           </Route>
           <Route element={<RoleGuard roles={["buyer"]} permission="wallet.view" />}>
             <Route path="/buyer/wallet" element={<StoreShell title="Purchases & Payments" bare><BuyerWallet /></StoreShell>} />
+            <Route path="/buyer/my-wallet" element={<StoreShell title="Wallet"><ComingSoon feature="buyer-wallet" /></StoreShell>} />
           </Route>
           {/* Cart and product page bring their own store header */}
           <Route element={<RoleGuard roles={["buyer"]} permission="marketplace.view" allowGuest />}>

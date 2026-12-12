@@ -334,7 +334,7 @@ BEGIN
   IF NOT FOUND
      OR listing.status <> 'active'
      OR listing.is_auction IS DISTINCT FROM true
-     OR lower(COALESCE(listing.condition, '')) NOT IN ('used', 'pre-owned', 'preowned')
+     OR lower(COALESCE(listing.condition, '')) NOT IN ('used')
      OR listing.auction_end IS NULL
      OR listing.auction_end <= now() THEN
     RAISE EXCEPTION 'This auction is unavailable or has ended';

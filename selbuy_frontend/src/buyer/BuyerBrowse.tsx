@@ -149,6 +149,9 @@ export default function BuyerBrowse() {
     () => (localStorage.getItem("browse-layout") as Layout) || "masonry"
   );
   const [search, setSearch] = useState("");
+  // Typo correction from the server ("ipone" -> "iphone"); exactSearch = "search instead for" the typed words
+  const [searchCorrection, setSearchCorrection] = useState<{ original: string; corrected: string } | null>(null);
+  const [exactSearch, setExactSearch] = useState(false);
   const [category, setCategory] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [priceMin, setPriceMin] = useState(0);
@@ -193,6 +196,7 @@ export default function BuyerBrowse() {
       params.set("page", String(page));
       params.set("sort", sort);
       if (search.trim()) params.set("search", search.trim());
+      if (search.trim() && exactSearch) params.set("exact", "1");
       if (category) params.set("category", category);
       if (condition) params.set("condition", condition);
       if (sellerType) params.set("seller_type", sellerType);
@@ -210,6 +214,7 @@ export default function BuyerBrowse() {
           if (json.success) {
             setProducts(json.data || json.products || []);
             setTotal(Number(json.total ?? json.count ?? 0));
+            setSearchCorrection(json.searchCorrection || null);
           } else {
             setProducts([]);
             setTotal(0);
@@ -227,7 +232,7 @@ export default function BuyerBrowse() {
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [search, category, condition, sellerType, location, sellingMethod, priceMin, priceMax, sort, page]);
+  }, [search, exactSearch, category, condition, sellerType, location, sellingMethod, priceMin, priceMax, sort, page]);
 
   useEffect(() => {
     const query = search.trim();
@@ -321,6 +326,18 @@ export default function BuyerBrowse() {
             <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">
               Discover <span className="font-semibold text-indigo-600 dark:text-indigo-400">{total.toLocaleString()}</span> listings · curated for you
             </p>
+            {searchCorrection && search.trim() && (
+              <p className="mt-1 text-sm text-slate-600 dark:text-gray-300">
+                Showing results for <strong className="text-slate-900 dark:text-white">{searchCorrection.corrected}</strong>.{" "}
+                <button
+                  type="button"
+                  onClick={() => { setExactSearch(true); setPage(1); }}
+                  className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Search instead for &ldquo;{searchCorrection.original}&rdquo;
+                </button>
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/10 px-4 py-2.5 shadow-sm backdrop-blur-xl">
@@ -343,7 +360,7 @@ export default function BuyerBrowse() {
               <IconSearch className="absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
               <input
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                onChange={(e) => { setSearch(e.target.value); setExactSearch(false); setPage(1); }}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
                 placeholder="Search products..."
@@ -351,7 +368,7 @@ export default function BuyerBrowse() {
               />
               {search && (
                 <button
-                  onClick={() => setSearch("")}
+                  onClick={() => { setSearch(""); setExactSearch(false); }}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-white"
                 >
                   <IconX className="h-3.5 w-3.5" />

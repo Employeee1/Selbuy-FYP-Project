@@ -201,23 +201,30 @@ router.delete("/:id", async (req, res) => {
   try {
     const owner = getCartOwner(req);
     if (!owner) return res.status(401).json({ success: false, message: "Sign in or start a guest session" });
-    const item = await findOwnedCartItem(owner, req.params.id);
-    if (!item) return res.status(404).json({ success: false, message: "Cart item not found" });
-    const { error } = await supabase.from(owner.table).delete().eq("id", item.id).eq(owner.key, owner.id);
-    if (error) throw error;
-    let activityWarning;
-    try {
-      await logActivity({
-        userId: owner.userId,
-        guestId: owner.guestId,
-        type: "remove_from_cart",
-        productId: item.product_id,
-      });
-    } catch (activityError) {
-      activityWarning = "Cart updated, but the activity could not be recorded.";
+    // Delete in one query (by cart row id, else by product id); no product lookup is needed to remove a row.
+    const removeBy = async (column) => {
+      const { data, error } = await supabase.from(owner.table)
+        .delete()
+        .eq(owner.key, owner.id)
+        .eq(column, req.params.id)
+        .select("product_id");
+      if (error && error.code !== "22P02") throw error; // 22P02: id is not valid for this column
+      return error ? [] : data || [];
+    };
+    let removed = await removeBy("id");
+    if (!removed.length) removed = await removeBy("product_id");
+    if (!removed.length) return res.status(404).json({ success: false, message: "Cart item not found" });
+
+    // Record the activity without making the buyer wait for it.
+    logActivity({
+      userId: owner.userId,
+      guestId: owner.guestId,
+      type: "remove_from_cart",
+      productId: removed[0].product_id,
+    }).catch((activityError) => {
       console.error("Cart removal activity recording failed:", activityError.message);
-    }
-    return res.json({ success: true, ...(activityWarning ? { warning: activityWarning } : {}) });
+    });
+    return res.json({ success: true });
   } catch (error) {
     console.error("Cart removal failed:", error.message);
     return res.status(500).json({ success: false, message: "Unable to remove cart item" });

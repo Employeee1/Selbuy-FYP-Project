@@ -167,6 +167,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const target = cart.find((item) => item.cart_id === cartId);
       const productId = target?.product_id || target?.product?.id;
 
+      // Take the item off the screen at once; the server call runs behind it.
+      setCart((current) => current.filter((item) => item.cart_id !== cartId));
+      setError("");
+
       try {
         const response = await fetch(`${API_BASE}/cart/${cartId}`, {
           method: "DELETE",
@@ -182,13 +186,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (productId) {
           void trackRecommendationSignal("remove_from_cart", String(productId));
         }
-
-        setError("");
-        await fetchCart();
       } catch (removeError) {
         setError(
           removeError instanceof Error ? removeError.message : "Unable to remove item"
         );
+        // The removal failed: reload the cart so the item comes back.
+        await fetchCart();
       }
     },
     [cart, fetchCart]

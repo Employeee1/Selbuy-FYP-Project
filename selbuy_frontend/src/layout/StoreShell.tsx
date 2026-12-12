@@ -17,6 +17,7 @@ const PAGES = [
   { to: "/buyer/dashboard", label: "My Account", Icon: User },
   { to: "/buyer/browse", label: "Browse", Icon: Compass },
   { to: "/buyer/wallet", label: "Purchases & Payments", Icon: Wallet },
+  { to: "/buyer/my-wallet", label: "Wallet", Icon: Wallet },
   { to: "/buyer/bids", label: "My Bids", Icon: Gavel },
 ];
 
